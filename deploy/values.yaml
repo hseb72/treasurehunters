@@ -39,7 +39,7 @@ api:
   port: 5080
   healthPath: /api/health
   # Configuration non sensible (ConfigMap). Les secrets (DATABASE_URL, DB_PASSWORD,
-  # PHOTO_S3_*, ANTHROPIC_*, STRIPE_*) sont dans `treasurehunters-api-secrets`
+  # PHOTO_S3_*, ANTHROPIC_*, STRIPE_*, SLACK_ALERT_WEBHOOK_URL) sont dans `treasurehunters-api-secrets`
   # (ns api-treasurehunters), créé par create-secrets.sh.
   env:
     NODE_ENV: production

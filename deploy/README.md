@@ -46,7 +46,7 @@ directement par l'API.
 | Deployments / Services `web` et `api`, ConfigMap `api-config`, PDB, les **deux Ingress** (nginx du front, kong de l'API) et les **NetworkPolicies** | chart `app` 1.0.0 de platform-patterns (OCI, **épinglé**), valeurs [`values.yaml`](values.yaml) |
 | Tag des images | `deploy/values-image.yaml` sur la branche **`deploy-state`**, écrit par la CI |
 | Ce qu'Argo CD lit | la branche d'environnement **`deploy-state`** : copie de `deploy/` depuis `master`, plus le tag d'image. master est protégée, Argo exige une seule révision par dépôt |
-| Secret `treasurehunters-api-secrets` (`DB_PASSWORD`, `DATABASE_URL`, `PHOTO_S3_*`, `ANTHROPIC_*`, `STRIPE_*`) | créé **dans le cluster** par [`create-secrets.sh`](create-secrets.sh), jamais versionné |
+| Secret `treasurehunters-api-secrets` (`DB_PASSWORD`, `DATABASE_URL`, `PHOTO_S3_*`, `ANTHROPIC_*`, `STRIPE_*`, `SLACK_ALERT_WEBHOOK_URL`) | créé **dans le cluster** par [`create-secrets.sh`](create-secrets.sh), jamais versionné |
 | Base/rôle `treasurehunters` (CNPG) + seau/utilisateur MinIO | provisionnés **hors-bande** (cf. ci-dessous) ; hôte public de l'API amené à kong-proxy par le **socle** (gateway) |
 
 Le chart pose `platform-patterns.io/postgres-client` et `…/minio-client` sur
@@ -111,6 +111,13 @@ Si l'API répond « This API key is not scoped to a workspace », ajouter
 `values.yaml` : `GENERATOR_MODEL` (`claude-opus-5`), `GENERATOR_EFFORT` (`medium`),
 `GENERATION_DAILY_QUOTA` (`5`), `GUIDE_MODEL` (`claude-sonnet-5`),
 `SAFE_BROWSING_API_KEY`.
+
+**Alertes de l'IA** (docs/conception.md § 53) : une sonde horaire vérifie la clé,
+les modèles et le crédit ; `SLACK_ALERT_WEBHOOK_URL='https://hooks.slack.com/services/…'`
+(passée à `create-secrets.sh`) poste chaque panne et chaque rétablissement dans le
+canal d'alertes. L'état se lit aussi sur `GET /api/health/ai` (503 en panne), à
+brancher si besoin sur un moniteur externe ; la sonde de vie du pod reste
+`/api/health`. Réglage facultatif : `AI_PROBE_MODEL` (`claude-haiku-5-5`).
 
 Les photos libres viennent de `commons.wikimedia.org`, `www.wikidata.org` et
 `upload.wikimedia.org` ; le générateur sort vers `api.anthropic.com`,
