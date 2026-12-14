@@ -8,6 +8,7 @@ import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { z } from 'zod/v4';
 import { config } from '../config.js';
 import { StoredPhoto } from './store.js';
+import { anthropicClient } from '../ai/client.js';
 
 export interface PhotoCase {
   /** Titre de l'étape, message d'arrivée et adresse : ce que l'organisateur sait du lieu. */
@@ -57,8 +58,7 @@ export class ClaudePhotoJudge implements PhotoJudge {
   private readonly client: Anthropic;
 
   constructor(apiKey: string) {
-    const workspace = config.anthropicWorkspaceId;
-    this.client = new Anthropic({ apiKey, defaultHeaders: workspace ? { 'anthropic-workspace-id': workspace } : undefined });
+    this.client = anthropicClient(apiKey);
   }
 
   async judge(c: PhotoCase): Promise<PhotoVerdict> {

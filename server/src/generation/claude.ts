@@ -13,6 +13,7 @@ import { config } from '../config.js';
 import { HttpError } from '../errors.js';
 import { distanceMeters } from '../../../shared/rules.js';
 import { Poi, safeThemeFilters, THEME_KEYS, ThemeFilter } from './osm.js';
+import { anthropicClient } from '../ai/client.js';
 
 const PlanSchema = z.object({
   name: z.string().describe('Nom de la chasse, 50 caractères maximum'),
@@ -143,8 +144,7 @@ export class ClaudePlanner {
   private readonly client: Anthropic;
 
   constructor(apiKey: string) {
-    const workspace = config.anthropicWorkspaceId;
-    this.client = new Anthropic({ apiKey, defaultHeaders: workspace ? { 'anthropic-workspace-id': workspace } : undefined });
+    this.client = anthropicClient(apiKey);
   }
 
   /** Vérification au démarrage : la clé est acceptée et le modèle configuré existe. */

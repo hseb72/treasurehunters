@@ -7,6 +7,7 @@ import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { z } from 'zod/v4';
 import { config } from '../config.js';
 import { StoredPhoto } from './store.js';
+import { anthropicClient } from '../ai/client.js';
 
 export interface ModerationVerdict {
   ok: boolean;
@@ -33,8 +34,7 @@ export class ClaudeImageModerator implements ImageModerator {
   private readonly client: Anthropic;
 
   constructor(apiKey: string) {
-    const workspace = config.anthropicWorkspaceId;
-    this.client = new Anthropic({ apiKey, defaultHeaders: workspace ? { 'anthropic-workspace-id': workspace } : undefined });
+    this.client = anthropicClient(apiKey);
   }
 
   async review(photo: StoredPhoto, place: { title: string }): Promise<ModerationVerdict> {

@@ -6,6 +6,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { z } from 'zod/v4';
 import { config } from '../config.js';
+import { anthropicClient } from '../ai/client.js';
 
 export interface Translator {
   /** Autant de traductions que de textes, dans le même ordre. */
@@ -26,8 +27,7 @@ export class ClaudeTranslator implements Translator {
   private readonly client: Anthropic;
 
   constructor(apiKey: string) {
-    const workspace = config.anthropicWorkspaceId;
-    this.client = new Anthropic({ apiKey, defaultHeaders: workspace ? { 'anthropic-workspace-id': workspace } : undefined });
+    this.client = anthropicClient(apiKey);
   }
 
   async translate(texts: string[], lang: 'en'): Promise<string[]> {
