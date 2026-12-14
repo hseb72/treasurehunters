@@ -20,6 +20,12 @@ export const config = {
   generatorModel: process.env['GENERATOR_MODEL'] ?? 'claude-opus-5',
   /** Guide (§ 46) : un modèle rapide suffit pour extraire des critères. */
   guideModel: process.env['GUIDE_MODEL'] ?? 'claude-sonnet-5',
+  /**
+   * Surveillance de l'IA (§ 53) : sonde horaire sur un petit modèle (le crédit vaut pour toute
+   * l'organisation) et alerte Slack par webhook entrant, désactivée sans URL (Secret Kubernetes).
+   */
+  aiProbeModel: process.env['AI_PROBE_MODEL'] ?? 'claude-haiku-5-5',
+  slackAlertWebhookUrl: process.env['SLACK_ALERT_WEBHOOK_URL']?.trim() || null,
   generatorEffort: (process.env['GENERATOR_EFFORT'] ?? 'medium') as 'low' | 'medium' | 'high',
   /** Générations autorisées par joueur sur 24 heures glissantes. */
   generationDailyQuota: Number(process.env['GENERATION_DAILY_QUOTA'] ?? 5),

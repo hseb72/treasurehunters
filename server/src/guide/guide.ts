@@ -21,6 +21,7 @@ import { AUDIENCE_IDS } from '../../../shared/practical.js';
 import { config } from '../config.js';
 import { apiFailure } from '../generation/claude.js';
 import { safeThemeFilters, THEME_KEYS } from '../generation/osm.js';
+import { anthropicClient } from '../ai/client.js';
 
 export interface Guide {
   understand(req: GuideRequest): Promise<GuideUnderstanding>;
@@ -62,8 +63,7 @@ export class ClaudeGuide implements Guide {
   private readonly client: Anthropic;
 
   constructor(apiKey: string) {
-    const workspace = config.anthropicWorkspaceId;
-    this.client = new Anthropic({ apiKey, defaultHeaders: workspace ? { 'anthropic-workspace-id': workspace } : undefined });
+    this.client = anthropicClient(apiKey);
   }
 
   async understand(req: GuideRequest): Promise<GuideUnderstanding> {

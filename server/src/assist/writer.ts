@@ -8,6 +8,7 @@ import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { z } from 'zod/v4';
 import { AssistAction, AssistSuggestion } from '../../../shared/assist.js';
 import { config } from '../config.js';
+import { anthropicClient } from '../ai/client.js';
 
 export interface AssistCase {
   action: AssistAction;
@@ -60,8 +61,7 @@ export class ClaudeRiddleWriter implements RiddleWriter {
   private readonly client: Anthropic;
 
   constructor(apiKey: string) {
-    const workspace = config.anthropicWorkspaceId;
-    this.client = new Anthropic({ apiKey, defaultHeaders: workspace ? { 'anthropic-workspace-id': workspace } : undefined });
+    this.client = anthropicClient(apiKey);
   }
 
   async assist(c: AssistCase): Promise<AssistSuggestion> {

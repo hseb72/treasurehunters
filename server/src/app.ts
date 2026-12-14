@@ -8,6 +8,8 @@ import { config } from './config.js';
 import { describeError, forbidden, HttpError, unauthorized } from './errors.js';
 import { checkHuntFile } from './seed/validate.js';
 import { HuntGenerator, OsmClaudeGenerator } from './generation/generator.js';
+import { anthropicClient, setAnthropicObserver } from './ai/client.js';
+import { AiMonitor, SlackNotifier } from './ai/monitor.js';
 import { ClaudePhotoJudge, PhotoJudge } from './photos/judge.js';
 import { ClaudeRiddleWriter, RiddleWriter } from './assist/writer.js';
 import { ClaudeTranslator, Translator } from './translate/translator.js';
@@ -154,6 +156,8 @@ export interface AppOptions {
   guide?: Guide | null;
   /** Contrôle des photos d'étape (§ 47) ; par défaut Claude si ANTHROPIC_API_KEY est définie. */
   moderator?: ImageModerator | null;
+  /** Surveillance de l'IA (§ 53) ; par défaut active si ANTHROPIC_API_KEY est définie. */
+  aiMonitor?: AiMonitor | null;
 }
 
 export async function buildApp(pool: pg.Pool, opts: AppOptions = {}): Promise<FastifyInstance & { service: Service }> {
@@ -170,6 +174,15 @@ export async function buildApp(pool: pg.Pool, opts: AppOptions = {}): Promise<Fa
       () => app.log.info(`Générateur de Secret Tracks prêt (modèle ${config.generatorModel}).`),
       (e) => app.log.error(e, `Générateur de Secret Tracks : ${e instanceof HttpError ? e.message : 'vérification impossible'} — ${describeError(e instanceof HttpError && e.cause ? e.cause : e)}`),
     );
+  }
+  const aiMonitor = opts.aiMonitor !== undefined ? opts.aiMonitor : keyUsable ? defaultAiMonitor(key!, app) : null;
+  if (aiMonitor) {
+    setAnthropicObserver((status) => aiMonitor.observe(status));
+    aiMonitor.start();
+    app.addHook('onClose', async () => {
+      aiMonitor.stop();
+      setAnthropicObserver(null);
+    });
   }
   const s3 = config.photoStore;
   const photoStore =
@@ -231,6 +244,12 @@ export async function buildApp(pool: pg.Pool, opts: AppOptions = {}): Promise<Fa
   const strict = { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } };
 
   app.get('/api/health', async () => ({ ok: true }));
+  // Pour un moniteur externe : 503 tant que l'IA est en panne (la sonde de vie du pod reste /api/health).
+  app.get('/api/health/ai', async (_req, reply) => {
+    if (!aiMonitor) return { enabled: false, ok: true };
+    const status = aiMonitor.status();
+    return reply.status(status.ok ? 200 : 503).send({ enabled: true, ...status });
+  });
   app.get('/api/features', async () => service.features());
 
   /* ----- Boutique (§ 16) */
@@ -732,4 +751,28 @@ export async function buildApp(pool: pg.Pool, opts: AppOptions = {}): Promise<Fa
 
   app.addHook('onClose', () => service.settle());
   return Object.assign(app as FastifyInstance, { service });
+}
+
+/** Sonde : clé et modèles configurés (gratuit), puis un appel minimal au petit modèle (crédit, plafond). */
+function defaultAiMonitor(key: string, app: FastifyInstance): AiMonitor {
+  const client = anthropicClient(key, { observe: false });
+  const webhook = config.slackAlertWebhookUrl;
+  const slackUsable = !!webhook && SlackNotifier.URL.test(webhook);
+  if (webhook && !slackUsable) app.log.error('SLACK_ALERT_WEBHOOK_URL invalide (https://hooks.slack.com/services/…) : alertes Slack désactivées.');
+  return new AiMonitor({
+    name: `SecretTracks (${new URL(config.appUrl).host})`,
+    notifier: slackUsable ? new SlackNotifier(webhook!) : null,
+    log: (level, message) => app.log[level](message),
+    probe: async (paid) => {
+      for (const model of new Set([config.generatorModel, config.guideModel])) await client.models.retrieve(model);
+      if (paid) {
+        await client.messages.create({
+          model: config.aiProbeModel,
+          max_tokens: 16,
+          thinking: { type: 'disabled' },
+          messages: [{ role: 'user', content: 'Réponds simplement « ok ».' }],
+        });
+      }
+    },
+  });
 }

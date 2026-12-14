@@ -1062,3 +1062,46 @@ Pour faire réécrire une Secret Track (par une IA, à la main) sans tout ressai
 - **Pas encore jouée** (brouillon ou inscriptions ouvertes, aucune équipe partie) : la chasse est **réécrite** — départ sur départ, arrivée sur arrivée, étapes du milieu dans l'ordre (`pairSteps`), les étapes en trop retirées, les nouvelles ajoutées avec leurs QR codes. Les photos restent ; un lieu déplacé de plus de 50 m est signalé (« vérifiez sa photo ») et perd ses entrées.
 - **Déjà jouée** (course lancée, close, annulée, ou une équipe partie) : une **nouvelle version** est créée en brouillon, avec les réglages de jeu de l'ancienne. L'ancienne, ses parties, ses avis et ses commentaires restent intacts. La nouvelle est rattachée à la dernière publication au catalogue de l'ancienne : la partager au catalogue publie une nouvelle version de la même lignée. Les photos des lieux qui n'ont pas bougé de plus de 50 m sont copiées (nouvelle clé de stockage : chaque version garde la sienne).
 - **Chasse surprise** (inventée pour soi ou jouée en autonomie) : une fois sa partie finie, son joueur peut l'exporter (le parcours n'est plus un secret) et l'importer, depuis la page des résultats (« Améliorer ce parcours ») : il obtient sa propre copie en brouillon dans son atelier.
+
+## 53. Surveillance de la clé d'IA et alertes Slack
+
+La clé Anthropic peut cesser de fonctionner sans prévenir : crédit prépayé épuisé, plafond de
+dépense mensuel atteint, clé révoquée, modèle retiré. Le contrôle du démarrage (lecture gratuite de
+la fiche du modèle) ne voit pas le crédit ; le serveur surveille donc l'IA en continu.
+
+- **Sonde** : toutes les heures (toutes les 10 minutes pendant une panne), lecture des fiches des
+  modèles de génération et du guide (gratuite), puis un appel minimal à `AI_PROBE_MODEL`
+  (`claude-haiku-5-5` : le crédit vaut pour toute l'organisation ; moins d'un centime par mois).
+  L'appel payant est sauté quand un vrai appel a réussi dans l'heure.
+- **Trafic réel** : tous les clients Anthropic de l'application passent par `anthropicClient`, qui
+  signale le statut de chaque réponse ; une erreur de clé, de crédit, de modèle ou de débit
+  déclenche une sonde immédiate (au plus une toutes les 5 minutes). C'est la sonde qui tranche.
+- **Classement** : 401/403 clé refusée, 402 facturation, 400 rejet (crédit épuisé probable),
+  404 modèle, 429 plafond ou débit, le reste « injoignable ». Les erreurs de configuration alertent
+  au premier échec, 429 au deuxième, les pannes passagères au troisième.
+- **Alertes** : un message au passage en panne (🔴, avec la raison), un rappel toutes les 24 h tant
+  qu'elle dure, un message au rétablissement (🟢, avec la durée). Les messages portent le nom de
+  l'instance (« SecretTracks (hôte public) ») et aucune donnée de joueur. Canal : webhook entrant
+  Slack `SLACK_ALERT_WEBHOOK_URL`, secret du Secret Kubernetes ; sans lui, alertes seulement
+  journalisées.
+- **État** : `GET /api/health/ai` répond 200 ou 503 `{ ok, problem, label, since, checkedAt }`, pour
+  un moniteur externe ; `/api/health` (sonde de vie du pod) n'en dépend pas.
+
+### Mise en place dans Slack (canal séparé des autres projets)
+
+1. Créer un canal dédié, par exemple `#secrettracks-alertes` (privé de préférence).
+2. Sur https://api.slack.com/apps : **Create New App** → *From scratch*, nom « SecretTracks
+   Alertes », dans l'espace de travail voulu. Une application distincte de celle des autres
+   projets : ses webhooks ne peuvent poster que dans les canaux choisis pour elle.
+3. Dans l'application : **Incoming Webhooks** → activer → **Add New Webhook to Workspace** →
+   choisir `#secrettracks-alertes` → *Autoriser*. Copier l'URL `https://hooks.slack.com/services/…`.
+4. Enregistrer l'URL dans le Secret, puis redémarrer l'API :
+   `SLACK_ALERT_WEBHOOK_URL='https://hooks.slack.com/services/…' ./deploy/create-secrets.sh` puis
+   `kubectl -n api-treasurehunters rollout restart deploy/api`.
+5. Téléphone : dans l'app Slack, ouvrir le canal → nom du canal → **Notifications** → *Tous les
+   nouveaux messages*. Le canal peut garder ses notifications même quand les autres sont en
+   sourdine (et figurer dans les exceptions du mode Ne pas déranger si besoin).
+
+L'URL du webhook ne se colle ni dans le dépôt ni dans une conversation : quiconque la détient peut
+poster dans le canal. En cas de fuite, la révoquer dans **Incoming Webhooks** et en créer une autre.
+

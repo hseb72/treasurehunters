@@ -4,7 +4,8 @@
 #
 #   [DB_PASSWORD=<mot de passe>] [ANTHROPIC_API_KEY=<clé>] [ANTHROPIC_WORKSPACE_ID=<wrkspc_…>] \
 #   [PHOTO_S3_SECRET_KEY=<clé MinIO>] \
-#   [STRIPE_SECRET_KEY=<sk_…>] [STRIPE_WEBHOOK_SECRET=<whsec_…>] ./deploy/create-secrets.sh
+#   [STRIPE_SECRET_KEY=<sk_…>] [STRIPE_WEBHOOK_SECRET=<whsec_…>] \
+#   [SLACK_ALERT_WEBHOOK_URL=<https://hooks.slack.com/services/…>] ./deploy/create-secrets.sh
 #
 # ── Modèle réaligné (chart 1.0.0) ────────────────────────────────────────────
 # L'API vit dans `api-treasurehunters` et consomme les datastores MUTUALISÉS :
@@ -17,7 +18,7 @@
 # DB_PASSWORD : ligne de commande, sinon valeur du Secret existant, sinon tirée
 # au hasard (plus aucune lecture du socle). PHOTO_S3_SECRET_KEY : la clé de
 # l'utilisateur MinIO `treasurehunters` (créé hors-bande). ANTHROPIC_API_KEY,
-# STRIPE_* : facultatives, conservées si déjà présentes (on relance sans tout
+# STRIPE_*, SLACK_ALERT_WEBHOOK_URL : facultatives, conservées si déjà présentes (on relance sans tout
 # retaper). Relancer met le Secret à jour ; les pods le relisent au redémarrage :
 #   kubectl -n api-treasurehunters rollout restart deploy/api
 #
@@ -109,6 +110,19 @@ if [[ -n "$STRIPE_SECRET_KEY" && -n "$STRIPE_WEBHOOK_SECRET" ]]; then
   echo "ℹ Clés Stripe présentes : paiement activé."
 else
   echo "ℹ Clés Stripe absentes ou incomplètes : paiement désactivé (extensions offertes)."
+fi
+
+# Alertes de l'IA (§ 53) : webhook entrant Slack du canal d'alertes. Absent : état seulement
+# journalisé et lisible sur /api/health/ai.
+SLACK_ALERT_WEBHOOK_URL="${SLACK_ALERT_WEBHOOK_URL:-$(secret_value "$NS" "$NAME" SLACK_ALERT_WEBHOOK_URL)}"
+if [[ -n "$SLACK_ALERT_WEBHOOK_URL" ]] && ! LC_ALL=C grep -qE '^https://hooks\.slack\.com/services/[A-Za-z0-9_/-]+$' <<<"$SLACK_ALERT_WEBHOOK_URL"; then
+  echo "✗ SLACK_ALERT_WEBHOOK_URL ne ressemble pas à un webhook Slack (https://hooks.slack.com/services/…)." >&2; exit 1
+fi
+if [[ -n "$SLACK_ALERT_WEBHOOK_URL" ]]; then
+  args+=(--from-literal=SLACK_ALERT_WEBHOOK_URL="$SLACK_ALERT_WEBHOOK_URL")
+  echo "ℹ Webhook Slack présent : alertes de l'IA activées."
+else
+  echo "ℹ Pas de SLACK_ALERT_WEBHOOK_URL : alertes de l'IA seulement journalisées."
 fi
 
 manifest="$(kubectl -n "$NS" create secret generic "$NAME" "${args[@]}" --dry-run=client -o yaml)"
