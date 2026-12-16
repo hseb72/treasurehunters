@@ -31,7 +31,11 @@ RUN npx ng build --configuration production
 FROM ${NGINX_IMAGE}
 
 # Valeurs par défaut adaptées à la plateforme mutualisée (k3s) ; surchargeables.
+# PUBLIC_HOST : adresse publique du front ; LEGACY_HOST : ancienne adresse,
+# redirigée vers PUBLIC_HOST (301, chemin conservé).
 ENV API_HOST=api.treasurehunters.crealcs.com \
+    PUBLIC_HOST=secret-tracks.crealcs.com \
+    LEGACY_HOST=treasurehunters.crealcs.com \
     API_UPSTREAM=http://kong-proxy.kong.svc.cluster.local \
     DNS_RESOLVER=10.43.0.10
 

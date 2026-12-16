@@ -19,7 +19,7 @@ map $uri $th_cache_control {
 }
 
 server {
-    listen       8080;
+    listen       8080 default_server;
     server_name  _;
     root   /usr/share/nginx/html;
     index  index.html;
@@ -67,5 +67,31 @@ server {
     # SPA : toute route inconnue rend l'application (ex. /q/<jeton> d'un QR code).
     location / {
         try_files $uri $uri/ /index.html;
+    }
+}
+
+# Ancienne adresse (${LEGACY_HOST}) : redirection permanente vers ${PUBLIC_HOST},
+# chemin et paramètres conservés (/q/<jeton> compris). Transition seulement :
+# ce bloc disparaît quand l'ancienne adresse est retirée de l'Ingress.
+server {
+    listen       8080;
+    server_name  ${LEGACY_HOST};
+    server_tokens off;
+
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    # Service worker Angular : un 404 sur son manifeste le désinscrit et vide son
+    # cache. Sans cela, une application déjà installée sur l'ancienne adresse
+    # continuerait d'être servie depuis le cache, sans jamais voir la redirection.
+    location = /ngsw.json {
+        return 404;
+    }
+
+    location / {
+        return 301 https://${PUBLIC_HOST}$request_uri;
     }
 }

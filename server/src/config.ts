@@ -60,7 +60,7 @@ export const config = {
   /** Photos libres des parcours générés (§ 47). */
   commonsApiUrl: process.env['COMMONS_API_URL'] ?? 'https://commons.wikimedia.org/w/api.php',
   wikidataApiUrl: process.env['WIKIDATA_API_URL'] ?? 'https://www.wikidata.org/w/api.php',
-  osmUserAgent: process.env['OSM_USER_AGENT'] ?? 'TreasureHunters/1.0 (+https://treasurehunters.crealcs.com)',
+  osmUserAgent: process.env['OSM_USER_AGENT'] ?? 'TreasureHunters/1.0 (+https://secret-tracks.crealcs.com)',
   nominatimUrl: process.env['NOMINATIM_URL'] ?? 'https://nominatim.openstreetmap.org',
   /** Instances Overpass publiques, essayées tour à tour (séparées par des virgules). */
   overpassUrls: (

@@ -70,7 +70,7 @@ export interface AiMonitorOptions {
   /** Vérifie la clé et les modèles ; `paid` : aussi un vrai appel minimal (crédit, plafond). */
   probe: (paid: boolean) => Promise<void>;
   notifier: Notifier | null;
-  /** Nom de l'instance dans les messages (« SecretTracks (treasurehunters.crealcs.com) »). */
+  /** Nom de l'instance dans les messages (« SecretTracks (secret-tracks.crealcs.com) »). */
   name: string;
   log: (level: 'info' | 'error', message: string) => void;
   now?: () => number;
