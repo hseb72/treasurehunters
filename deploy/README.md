@@ -19,8 +19,9 @@ Internet
    ▼
 ingress-nginx (ns ingress) ── TLS cert-manager + WAF
    │
-   ├──▶ treasurehunters.crealcs.com ─────▶ web (nginx, ns ui-treasurehunters)
+   ├──▶ secret-tracks.crealcs.com ───────▶ web (nginx, ns ui-treasurehunters)
    │        pages, QR codes /q/<jeton>          │
+   │      (treasurehunters.crealcs.com : ancienne adresse, 301 vers secret-tracks)
    │                                            └── relaie /api ──┐
    │                                                              ▼
    └──▶ api.treasurehunters.crealcs.com ──▶ kong-proxy (ns kong)
@@ -85,9 +86,18 @@ argocd repo add ghcr.io/hseb72/platform-patterns --type helm --enable-oci \
 demande de certificat (HTTP-01) :
 
 ```
-treasurehunters.crealcs.com.       A   <IP>
+secret-tracks.crealcs.com.         A   <IP>
+treasurehunters.crealcs.com.       A   <IP>   # ancienne adresse, redirigée (transition)
 api.treasurehunters.crealcs.com.   A   <IP>
 ```
+
+L'adresse publique est `secret-tracks.crealcs.com`. L'ancienne,
+`treasurehunters.crealcs.com`, reste sur l'Ingress le temps de la transition : le
+nginx du front la redirige (301, chemin conservé) vers la nouvelle
+(`PUBLIC_HOST` / `LEGACY_HOST` de l'image web) et désinscrit le service worker
+d'une application installée sur l'ancienne adresse. Une fois secret-tracks
+vérifié, on retire l'hôte de `webIngress.hosts`, de `CORS_ORIGIN` et le bloc
+`server` de redirection de `docker/nginx.conf.template`.
 
 **3. Images.** Le passage de la CI sur `master` publie
 `ghcr.io/hseb72/treasurehunters/{web,api}:<sha>` et écrit ce SHA dans
@@ -174,8 +184,9 @@ kubectl -n argocd get application treasurehunters -w
 ## Vérifier
 
 ```bash
-curl -fsS https://treasurehunters.crealcs.com/healthz          # front
-curl -fsS https://treasurehunters.crealcs.com/api/health       # front → Kong → API → base
+curl -fsS https://secret-tracks.crealcs.com/healthz            # front
+curl -fsS https://secret-tracks.crealcs.com/api/health         # front → Kong → API → base
+curl -sSI https://treasurehunters.crealcs.com/q/abc            # 301 → https://secret-tracks.crealcs.com/q/abc
 curl -fsS https://api.treasurehunters.crealcs.com/api/health   # nginx → Kong → API
 kubectl -n api-treasurehunters logs deploy/api | grep -i migration
 ```
