@@ -43,6 +43,14 @@ export class App {
     ),
     { initialValue: false },
   );
+  /** Page affichée, jointe au signalement d'un problème de l'application (§ 54). */
+  protected readonly url = toSignal(
+    this.router.events.pipe(
+      filter((e) => e instanceof NavigationEnd),
+      map(() => this.router.url),
+    ),
+    { initialValue: this.router.url },
+  );
   protected readonly tabs = [
     { path: '/', icon: 'home', label: 'Accueil' },
     { path: '/catalog', icon: 'travel_explore', label: 'Explorer' },

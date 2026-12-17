@@ -11,7 +11,7 @@ import { TeamRole } from '@shared/roles';
 import { StepReliability } from '@shared/gps';
 import { ExplorerJournal } from '@shared/journal';
 import { NearbyResult } from '@shared/nearby';
-import { PhotoProposal } from '@shared/models';
+import { AppReport, AppReportContext, AppReportKind, PhotoProposal } from '@shared/models';
 import { GuideInterest, GuideRequest, GuideUnderstanding, GuideUsage } from '@shared/guide';
 import { McpStats } from '@shared/mcp';
 import { HuntFile, HuntImportResult } from '@shared/seed';
@@ -151,6 +151,12 @@ export abstract class HuntApi {
   abstract getStore(): Observable<StoreItem[]>;
   /** Obtenir une extension (offerte pour l'instant) ; rend la boutique à jour. */
   abstract acquire(productId: string): Observable<StoreItem[]>;
+
+  /* ---------- Signalements de l'application (§ 54), transmis à ff-pilote ---------- */
+  abstract reportApp(data: { kind: AppReportKind; message: string; context: AppReportContext }): Observable<AppReport>;
+  abstract myAppReports(): Observable<AppReport[]>;
+  /** Tous les signalements de l'application, pour les relecteurs. */
+  abstract allAppReports(): Observable<AppReport[]>;
 
   /* ---------- Signalements et statistiques d'étape (§ 22) ---------- */
   abstract reportStep(huntId: number, data: { stepOrder: number; category: ReportCategory; message: string | null }): Observable<StepReport>;
