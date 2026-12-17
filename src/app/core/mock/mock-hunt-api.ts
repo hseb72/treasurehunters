@@ -12,6 +12,9 @@ import {
   ReportCategory,
   StepReport,
   AutonomyLeaderboard,
+  AppReport,
+  AppReportContext,
+  AppReportKind,
   AutonomyRow,
   CheckoutResult,
   PayoutAccount,
@@ -1807,6 +1810,35 @@ export class MockHuntApi extends HuntApi {
     return [...list].sort((a, b) => Number(b.status === 'open') - Number(a.status === 'open') || b.id - a.id).map((r) => this.reportView(r));
   }
 
+  /* Signalements de l'application (§ 54) : la maquette les « transmet » aussitôt. */
+  private readonly appReports: (AppReport & { hunterId: number | null })[] = [];
+
+  reportApp(data: { kind: AppReportKind; message: string; context: AppReportContext }): Observable<AppReport> {
+    return this.reply(() => {
+      const message = data.message.trim();
+      if (!message) throw new ApiError('Décrivez le problème en quelques mots.');
+      const id = this.appReports.length + 1;
+      const r = { id, kind: data.kind, message, context: data.context, status: 'sent' as const, ticket: `TRH-${100 + id}`, at: new Date().toISOString(), hunterId: this.viewer() };
+      this.appReports.unshift(r);
+      const { hunterId: _, ...view } = r;
+      return view;
+    });
+  }
+
+  myAppReports(): Observable<AppReport[]> {
+    return this.reply(() => {
+      const me = this.requireUser();
+      return this.appReports.filter((r) => r.hunterId === me).map(({ hunterId: _, ...r }) => r);
+    });
+  }
+
+  allAppReports(): Observable<AppReport[]> {
+    return this.reply(() => {
+      if (!this.isReviewer(this.requireUser())) throw new ApiError('Réservé aux relecteurs.');
+      return this.appReports.map(({ hunterId, ...r }) => ({ ...r, nickname: this.db.hunters.find((h) => h.id === hunterId)?.nickname ?? null }));
+    });
+  }
+
   reportStep(huntId: number, data: { stepOrder: number; category: ReportCategory; message: string | null }): Observable<StepReport> {
     return this.reply(() => {
       const me = this.requireUser();
@@ -2187,7 +2219,7 @@ export class MockHuntApi extends HuntApi {
 
   getFeatures(): Observable<Features> {
     // La maquette montre le paiement activé, simulé (§ 20).
-    return this.reply(() => ({ photos: true, generation: true, payments: true, assist: true, guide: true }));
+    return this.reply(() => ({ photos: true, generation: true, payments: true, assist: true, guide: true, appReportsForwarded: true }));
   }
 
   /* ---------- Assistant de rédaction (§ 25), simulé ---------- */

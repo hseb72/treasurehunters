@@ -5,7 +5,8 @@
 #   [DB_PASSWORD=<mot de passe>] [ANTHROPIC_API_KEY=<clé>] [ANTHROPIC_WORKSPACE_ID=<wrkspc_…>] \
 #   [PHOTO_S3_SECRET_KEY=<clé MinIO>] \
 #   [STRIPE_SECRET_KEY=<sk_…>] [STRIPE_WEBHOOK_SECRET=<whsec_…>] \
-#   [SLACK_ALERT_WEBHOOK_URL=<https://hooks.slack.com/services/…>] ./deploy/create-secrets.sh
+#   [SLACK_ALERT_WEBHOOK_URL=<https://hooks.slack.com/services/…>] \
+#   [FF_PILOTE_INTAKE_TOKEN=<jeton d'application ff-pilote>] ./deploy/create-secrets.sh
 #
 # ── Modèle réaligné (chart 1.0.0) ────────────────────────────────────────────
 # L'API vit dans `api-treasurehunters` et consomme les datastores MUTUALISÉS :
@@ -18,7 +19,7 @@
 # DB_PASSWORD : ligne de commande, sinon valeur du Secret existant, sinon tirée
 # au hasard (plus aucune lecture du socle). PHOTO_S3_SECRET_KEY : la clé de
 # l'utilisateur MinIO `treasurehunters` (créé hors-bande). ANTHROPIC_API_KEY,
-# STRIPE_*, SLACK_ALERT_WEBHOOK_URL : facultatives, conservées si déjà présentes (on relance sans tout
+# STRIPE_*, SLACK_ALERT_WEBHOOK_URL, FF_PILOTE_INTAKE_TOKEN : facultatives, conservées si déjà présentes (on relance sans tout
 # retaper). Relancer met le Secret à jour ; les pods le relisent au redémarrage :
 #   kubectl -n api-treasurehunters rollout restart deploy/api
 #
@@ -123,6 +124,16 @@ if [[ -n "$SLACK_ALERT_WEBHOOK_URL" ]]; then
   echo "ℹ Webhook Slack présent : alertes de l'IA activées."
 else
   echo "ℹ Pas de SLACK_ALERT_WEBHOOK_URL : alertes de l'IA seulement journalisées."
+fi
+
+# Signalements de l'application (§ 54) : jeton d'application ff-pilote (Réglages › Jetons,
+# application treasurehunters). Absent : les signalements restent dans SecretTracks.
+FF_PILOTE_INTAKE_TOKEN="${FF_PILOTE_INTAKE_TOKEN:-$(secret_value "$NS" "$NAME" FF_PILOTE_INTAKE_TOKEN)}"
+if [[ -n "$FF_PILOTE_INTAKE_TOKEN" ]]; then
+  args+=(--from-literal=FF_PILOTE_INTAKE_TOKEN="$FF_PILOTE_INTAKE_TOKEN")
+  echo "ℹ Jeton ff-pilote présent : signalements de l'application transmis."
+else
+  echo "ℹ Pas de FF_PILOTE_INTAKE_TOKEN : signalements de l'application gardés dans SecretTracks."
 fi
 
 manifest="$(kubectl -n "$NS" create secret generic "$NAME" "${args[@]}" --dry-run=client -o yaml)"
