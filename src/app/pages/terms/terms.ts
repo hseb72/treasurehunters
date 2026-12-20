@@ -119,6 +119,10 @@ import { ASSIST_LIMITS } from '@shared/assist';
           Voir aussi <a routerLink="/creator">l'atelier créateur</a>.
         </p>
       </section>
+      <p class="small">
+        Un problème avec l'application (lenteur, erreur, affichage) ?
+        <a routerLink="/signaler" [queryParams]="{ depuis: '/conditions' }">Signalez-le</a>.
+      </p>
     </article>
   `,
   styles: `

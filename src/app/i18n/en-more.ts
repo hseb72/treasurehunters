@@ -11,6 +11,33 @@ const ordinal = (n: string) => {
 };
 
 export const EN_MORE: Record<string, string> = {
+  // Signaler un problème de l'application (§ 54)
+  "Signaler un problème de l'application": 'Report a problem with the app',
+  'Lenteur, bouton qui ne réagit pas, écran mal affiché, erreur : dites-nous ce qui ne va pas, nous corrigerons.':
+    "Slowness, a button that does nothing, a broken screen, an error: tell us what is wrong and we will fix it.",
+  'Un souci sur une étape ou une énigme ? Signalez-le au créateur depuis la chasse.': 'A problem with a step or a riddle? Report it to the creator from the hunt.',
+  'Nature du problème': 'Kind of problem',
+  'Une fonction ne marche pas': 'Something does not work',
+  Lenteur: 'Slowness',
+  'Problème d’affichage': 'Display problem',
+  "Ce qui s'est passé": 'What happened',
+  "Ce que vous faisiez, ce que vous attendiez, ce qui s'est passé à la place…": 'What you were doing, what you expected, what happened instead…',
+  'Envoyer le signalement': 'Send the report',
+  'Mes signalements': 'My reports',
+  "Aucun signalement pour l'instant.": 'No reports yet.',
+  'Tous les signalements (relecteurs)': 'All reports (reviewers)',
+  'Ils sont transmis à ff-pilote, qui ouvre un ticket à qualifier pour chacun.': 'They are forwarded to ff-pilote, which opens a ticket to triage for each one.',
+  "ff-pilote n'est pas configuré sur ce serveur : les signalements restent ici.": 'ff-pilote is not configured on this server: reports stay here.',
+  'Aucun signalement.': 'No reports.',
+  Enregistré: 'Recorded',
+  Transmis: 'Forwarded',
+  Visiteur: 'Visitor',
+  "Retour à l'accueil": 'Back to home',
+  'Merci ! Le problème est signalé.': 'Thanks! The problem has been reported.',
+  'Décrivez le problème en quelques mots.': 'Describe the problem in a few words.',
+  'Un problème avec l\'application (lenteur, erreur, affichage) ?': 'A problem with the app (slowness, error, display)?',
+  'Signalez-le': 'Report it',
+  Signaler: 'Report',
   // Page d'une expédition : inscription
   'Expédition introuvable': 'Expedition not found',
   "Cette Secret Track n'existe pas ou n'est pas encore publiée.": 'This Secret Track does not exist or is not published yet.',
@@ -559,4 +586,5 @@ export const EN_MORE_PATTERNS: [RegExp, string | ((...m: string[]) => string)][]
   [/^· abandon : \+(\d+) min$/, '· give up: +$1 min'],
   [/^dont (\d+) min de pénalité$/, 'incl. $1 min penalty'],
   [/^Pas encore : (.+)$/, 'Not yet: $1'],
+  [/^Sont joints : la page d'où vous venez \((.+)\), le navigateur, la taille de l'écran et la langue\. Ni votre adresse e-mail ni votre position\.$/, (_, p) => `Attached: the page you came from (${p === 'inconnue' ? 'unknown' : p}), the browser, the screen size and the language. Neither your email address nor your location.`],
 ];

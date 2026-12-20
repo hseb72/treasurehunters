@@ -10,6 +10,8 @@ import { checkHuntFile } from './seed/validate.js';
 import { HuntGenerator, OsmClaudeGenerator } from './generation/generator.js';
 import { anthropicClient, setAnthropicObserver } from './ai/client.js';
 import { AiMonitor, SlackNotifier } from './ai/monitor.js';
+import { AppReports, FfPiloteIntake, IntakeSender } from './app-reports.js';
+import { APP_REPORT_KIND_IDS, APP_REPORT_LIMITS } from '../../shared/app-reports.js';
 import { ClaudePhotoJudge, PhotoJudge } from './photos/judge.js';
 import { ClaudeRiddleWriter, RiddleWriter } from './assist/writer.js';
 import { ClaudeTranslator, Translator } from './translate/translator.js';
@@ -158,9 +160,11 @@ export interface AppOptions {
   moderator?: ImageModerator | null;
   /** Surveillance de l'IA (§ 53) ; par défaut active si ANTHROPIC_API_KEY est définie. */
   aiMonitor?: AiMonitor | null;
+  /** Envoi des signalements de l'application à ff-pilote (§ 54) ; par défaut actif si FF_PILOTE_URL et FF_PILOTE_INTAKE_TOKEN sont définies. */
+  intake?: IntakeSender | null;
 }
 
-export async function buildApp(pool: pg.Pool, opts: AppOptions = {}): Promise<FastifyInstance & { service: Service }> {
+export async function buildApp(pool: pg.Pool, opts: AppOptions = {}): Promise<FastifyInstance & { service: Service; appReports: AppReports }> {
   const app = Fastify({ logger: opts.logger ?? false, trustProxy: config.trustProxy });
   const key = config.anthropicApiKey;
   // Une clé qui n'est pas de l'ASCII imprimable (un modèle de commande copié tel quel : « sk-ant-… »)
@@ -198,6 +202,19 @@ export async function buildApp(pool: pg.Pool, opts: AppOptions = {}): Promise<Fa
     (err, msg) => app.log.error(err, msg),
     photoStore ? { store: photoStore, judge: photoJudge } : null,
   );
+
+  // Signalements de l'application (§ 54) : transmis à ff-pilote quand il est configuré, avec reprise.
+  const ff = config.ffPilote;
+  const intake = opts.intake !== undefined ? opts.intake : ff.url && ff.token ? new FfPiloteIntake(ff.url, ff.token) : null;
+  if (ff.token && !ff.url) app.log.error('FF_PILOTE_URL manquante : les signalements de l’application restent dans SecretTracks.');
+  const appReports = new AppReports(pool, intake, { instance: new URL(config.appUrl).host, log: (level, message) => app.log[level](message) });
+  if (intake && opts.intake === undefined) {
+    const flush = () => appReports.flush().catch((e) => app.log.error(e, 'Échec de l’envoi des signalements à ff-pilote'));
+    const timer = setInterval(flush, 60_000);
+    timer.unref();
+    app.addHook('onReady', async () => void flush());
+    app.addHook('onClose', async () => clearInterval(timer));
+  }
 
   const stripe = config.stripe;
   const provider = opts.payments !== undefined ? opts.payments : stripe.secretKey && stripe.webhookSecret ? new StripeProvider(stripe.secretKey, stripe.webhookSecret) : null;
@@ -250,7 +267,7 @@ export async function buildApp(pool: pg.Pool, opts: AppOptions = {}): Promise<Fa
     const status = aiMonitor.status();
     return reply.status(status.ok ? 200 : 503).send({ enabled: true, ...status });
   });
-  app.get('/api/features', async () => service.features());
+  app.get('/api/features', async () => ({ ...service.features(), appReportsForwarded: appReports.forwarded }));
 
   /* ----- Boutique (§ 16) */
   app.get('/api/store', async (req) => service.store(req.viewer));
@@ -615,6 +632,27 @@ export async function buildApp(pool: pg.Pool, opts: AppOptions = {}): Promise<Fa
     return reply.status(201).send(await service.reportStep(req.viewer, idParams.parse(req.params).id, data));
   });
   app.get('/api/hunts/:id/reports', async (req) => service.huntReports(req.viewer, idParams.parse(req.params).id));
+  /* ----- Signalements de l'application (§ 54), à ne pas confondre avec ceux d'une étape (§ 22) */
+  app.post(
+    '/api/app-reports',
+    { config: { rateLimit: { max: 10, timeWindow: '1 hour', keyGenerator: (req: FastifyRequest) => req.headers.authorization ?? req.ip } } },
+    async (req, reply) => {
+      const text = (max: number) => z.string().max(max).optional();
+      const data = z
+        .object({
+          kind: z.enum(APP_REPORT_KIND_IDS),
+          message: z.string().max(APP_REPORT_LIMITS.message),
+          context: z
+            .object({ page: text(300), browser: text(400), screen: text(30), online: z.boolean().optional(), lang: text(10), installed: z.boolean().optional() })
+            .strip()
+            .default({}),
+        })
+        .parse(req.body);
+      return reply.status(201).send(await appReports.create(req.viewer, data));
+    },
+  );
+  app.get('/api/app-reports/mine', async (req) => appReports.mine(req.viewer));
+  app.get('/api/app-reports', async (req) => appReports.all(req.viewer));
   /* ----- Version anglaise (§ 33) */
   app.post('/api/translate', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req) => {
     const body = z
@@ -750,7 +788,7 @@ export async function buildApp(pool: pg.Pool, opts: AppOptions = {}): Promise<Fa
   app.get('/api/hunts/:id/live', async (req) => service.getLive(req.viewer, idParams.parse(req.params).id));
 
   app.addHook('onClose', () => service.settle());
-  return Object.assign(app as FastifyInstance, { service });
+  return Object.assign(app as FastifyInstance, { service, appReports });
 }
 
 /** Sonde : clé et modèles configurés (gratuit), puis un appel minimal au petit modèle (crédit, plafond). */

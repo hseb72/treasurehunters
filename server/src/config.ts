@@ -54,6 +54,14 @@ export const config = {
   },
   /** Adresse publique du front : retours du paiement et de l'inscription des vendeurs. */
   appUrl: (process.env['APP_URL'] ?? process.env['CORS_ORIGIN']?.split(',')[0] ?? 'http://localhost:4200').trim().replace(/\/$/, ''),
+  /**
+   * ff-pilote (§ 54) : les signalements de l'application y ouvrent un ticket à qualifier. Sans
+   * jeton (Secret Kubernetes, jamais versionné), ils restent dans SecretTracks.
+   */
+  ffPilote: {
+    url: process.env['FF_PILOTE_URL']?.trim() || null,
+    token: process.env['FF_PILOTE_INTAKE_TOKEN']?.trim() || null,
+  },
   /** Identification exigée par les services OpenStreetMap (Nominatim, Overpass). */
   /** Google Safe Browsing (facultatif) : vérifie les liens de photos collés par les organisateurs (§ 47). */
   safeBrowsingKey: process.env['SAFE_BROWSING_API_KEY']?.trim() || null,

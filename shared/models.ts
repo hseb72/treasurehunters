@@ -402,6 +402,8 @@ export interface Features {
   translation?: boolean;
   /** Guide vocal (§ 46). */
   guide?: boolean;
+  /** Signalements de l'application transmis à ff-pilote (§ 54) ; sinon gardés ici. */
+  appReportsForwarded?: boolean;
 }
 
 /** Ouverture d'un paiement : l'adresse de la page Stripe, ou null si rien n'était à payer. */
@@ -759,6 +761,34 @@ export interface StepReport {
   status: 'open' | 'resolved';
   at: string;
   resolvedAt: string | null;
+}
+
+/** Dysfonctionnement de l'application signalé par un joueur (§ 54). */
+export type AppReportKind = 'broken' | 'slow' | 'display' | 'other';
+/** Enregistré, transmis à ff-pilote, ou abandonné après trop d'échecs (reste lisible ici). */
+export type AppReportStatus = 'pending' | 'sent' | 'failed';
+
+/** Contexte joint d'office à un signalement de l'application. */
+export interface AppReportContext {
+  page?: string;
+  browser?: string;
+  screen?: string;
+  online?: boolean;
+  lang?: string;
+  installed?: boolean;
+}
+
+export interface AppReport {
+  id: number;
+  kind: AppReportKind;
+  message: string;
+  context: AppReportContext;
+  status: AppReportStatus;
+  /** Clé du ticket dans ff-pilote, une fois transmis. */
+  ticket: string | null;
+  at: string;
+  /** Pseudo de l'auteur, pour les relecteurs seulement (null : anonyme). */
+  nickname?: string | null;
 }
 
 /** Signalement encore ouvert, montré aux joueurs sur la fiche du catalogue (sans le message). */

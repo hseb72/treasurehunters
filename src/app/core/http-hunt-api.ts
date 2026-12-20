@@ -3,7 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { Surprise, SurpriseQuery } from '@shared/surprise';
 import { TrackList, TrackListDetail } from '@shared/lists';
 import { NearbyResult } from '@shared/nearby';
-import { PhotoProposal } from '@shared/models';
+import { AppReport, AppReportContext, AppReportKind, PhotoProposal } from '@shared/models';
 import { GuideInterest, GuideRequest, GuideUnderstanding, GuideUsage } from '@shared/guide';
 import { McpStats } from '@shared/mcp';
 import { HuntFile, HuntImportResult } from '@shared/seed';
@@ -298,6 +298,15 @@ export class HttpHuntApi extends HuntApi {
     return this.http.post<StoreItem[]>(`${this.url}/store/${encodeURIComponent(productId)}/acquire`, {});
   }
 
+  reportApp(data: { kind: AppReportKind; message: string; context: AppReportContext }): Observable<AppReport> {
+    return this.http.post<AppReport>(`${this.url}/app-reports`, data);
+  }
+  myAppReports(): Observable<AppReport[]> {
+    return this.http.get<AppReport[]>(`${this.url}/app-reports/mine`);
+  }
+  allAppReports(): Observable<AppReport[]> {
+    return this.http.get<AppReport[]>(`${this.url}/app-reports`);
+  }
   reportStep(huntId: number, data: { stepOrder: number; category: ReportCategory; message: string | null }): Observable<StepReport> {
     return this.http.post<StepReport>(`${this.url}/hunts/${huntId}/reports`, data);
   }

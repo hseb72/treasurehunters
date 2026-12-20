@@ -1105,3 +1105,41 @@ la fiche du modèle) ne voit pas le crédit ; le serveur surveille donc l'IA en 
 L'URL du webhook ne se colle ni dans le dépôt ni dans une conversation : quiconque la détient peut
 poster dans le canal. En cas de fuite, la révoquer dans **Incoming Webhooks** et en créer une autre.
 
+
+## 54. Signalement d'un problème de l'application (vers ff-pilote)
+
+Deux sortes de signalements, à ne pas confondre :
+
+- **Problème dans une chasse** (§ 22 : lieu fermé, QR abîmé, énigme erronée) : adressé au créateur
+  de la chasse, il reste dans SecretTracks. Inchangé.
+- **Dysfonctionnement de l'application** (lenteur, fonction qui ne marche pas, affichage, erreur) :
+  adressé à l'équipe qui développe SecretTracks, il est transmis à **ff-pilote**, le suivi des tâches
+  de la plateforme, où il ouvre un ticket à qualifier.
+
+- **Entrées** : page `/signaler`, ouverte aux visiteurs ; lien « Signaler un problème de
+  l'application » dans le menu du compte et en bas des conditions d'utilisation ; bouton
+  « Signaler » sur le message d'une erreur inattendue (erreur interne, serveur injoignable). La page
+  rappelle qu'un souci sur une étape se signale depuis la chasse.
+- **Contenu** : nature (une fonction ne marche pas, lenteur, problème d'affichage, autre),
+  description (2 000 caractères), contexte joint d'office : page d'origine (sans paramètres ni jeton
+  de QR), navigateur, taille de l'écran, en ligne ou non, langue, application installée ou non. Ni
+  adresse e-mail ni position. Débit : 10 par heure et par session ou adresse, 10 par joueur et par
+  24 heures.
+- **Enregistrement puis envoi** (`th_app_reports`, migration 037) : le signalement est enregistré
+  d'abord, puis envoyé à ff-pilote (`POST /intake/reports`) aussitôt et par une tâche de fond
+  (chaque minute), avec reprise : 1, 2, 4… minutes, au plus 6 heures, 12 essais ; `Retry-After`
+  respecté ; un refus 400/422 abandonne aussitôt. Chaque signalement est réservé avant l'envoi
+  (`SKIP LOCKED`) : deux instances de l'API ne l'envoient pas deux fois, et l'`externalId`
+  (`app-report-<id>`) rend tout rejeu sans doublon côté ff-pilote.
+- **Ce qui part** : nature ff-pilote (`DEFECT`, `SLOWNESS`, `OTHER`), titre (nature et première
+  ligne du message), texte, contexte et nom de l'instance, auteur opaque (`joueur-<id>`, rien pour
+  un visiteur). ff-pilote traite le texte comme une donnée non fiable, jamais comme une consigne.
+- **Autorisation** (facultative) : jeton d'application ff-pilote limité à l'application
+  `treasurehunters` (`FF_PILOTE_INTAKE_TOKEN`, Secret Kubernetes) et `FF_PILOTE_URL`. Sans eux
+  (instance installée sans ff-pilote), rien ne part : les signalements restent ici, et partiront si
+  le jeton est posé plus tard.
+- **Suivi** : le joueur connecté retrouve ses signalements sur `/signaler` (« Enregistré »,
+  « Transmis ») ; les relecteurs (`htr_reviewer`) y voient tous les signalements, avec la clé du
+  ticket ff-pilote. L'état du ticket (qualifié, résolu, rejeté) n'est pas encore relu.
+- API : `POST /api/app-reports`, `GET /api/app-reports/mine`, `GET /api/app-reports` (relecteurs) ;
+  `GET /api/features` dit `appReportsForwarded`.
