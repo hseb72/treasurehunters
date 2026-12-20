@@ -47,7 +47,7 @@ directement par l'API.
 | Deployments / Services `web` et `api`, ConfigMap `api-config`, PDB, les **deux Ingress** (nginx du front, kong de l'API) et les **NetworkPolicies** | chart `app` 1.0.0 de platform-patterns (OCI, **épinglé**), valeurs [`values.yaml`](values.yaml) |
 | Tag des images | `deploy/values-image.yaml` sur la branche **`deploy-state`**, écrit par la CI |
 | Ce qu'Argo CD lit | la branche d'environnement **`deploy-state`** : copie de `deploy/` depuis `master`, plus le tag d'image. master est protégée, Argo exige une seule révision par dépôt |
-| Secret `treasurehunters-api-secrets` (`DB_PASSWORD`, `DATABASE_URL`, `PHOTO_S3_*`, `ANTHROPIC_*`, `STRIPE_*`, `SLACK_ALERT_WEBHOOK_URL`) | créé **dans le cluster** par [`create-secrets.sh`](create-secrets.sh), jamais versionné |
+| Secret `treasurehunters-api-secrets` (`DB_PASSWORD`, `DATABASE_URL`, `PHOTO_S3_*`, `ANTHROPIC_*`, `STRIPE_*`, `SLACK_ALERT_WEBHOOK_URL`, `FF_PILOTE_INTAKE_TOKEN`) | créé **dans le cluster** par [`create-secrets.sh`](create-secrets.sh), jamais versionné |
 | Base/rôle `treasurehunters` (CNPG) + seau/utilisateur MinIO | provisionnés **hors-bande** (cf. ci-dessous) ; hôte public de l'API amené à kong-proxy par le **socle** (gateway) |
 
 Le chart pose `platform-patterns.io/postgres-client` et `…/minio-client` sur
@@ -128,6 +128,16 @@ les modèles et le crédit ; `SLACK_ALERT_WEBHOOK_URL='https://hooks.slack.com/s
 canal d'alertes. L'état se lit aussi sur `GET /api/health/ai` (503 en panne), à
 brancher si besoin sur un moniteur externe ; la sonde de vie du pod reste
 `/api/health`. Réglage facultatif : `AI_PROBE_MODEL` (`claude-haiku-5-5`).
+
+**Signalements de l'application** (docs/conception.md § 54) : un joueur signale
+une lenteur ou une fonction défaillante depuis `/signaler` ; l'API l'enregistre,
+puis le transmet à ff-pilote (`FF_PILOTE_URL`, dans `values.yaml`) qui ouvre un
+ticket à qualifier. Il faut pour cela un jeton d'application ff-pilote
+(Réglages › Jetons, application `treasurehunters`, portée `intake:write`), passé
+à `create-secrets.sh` : `FF_PILOTE_INTAKE_TOKEN='…'`. Sans lui, rien ne part :
+les signalements restent lisibles des relecteurs sur `/signaler`, et seront
+transmis dès que le jeton sera posé. ff-pilote indisponible ne fait rien
+perdre : l'envoi est repris (1, 2, 4… minutes, au plus 6 h, 12 essais).
 
 Les photos libres viennent de `commons.wikimedia.org`, `www.wikidata.org` et
 `upload.wikimedia.org` ; le générateur sort vers `api.anthropic.com`,

@@ -39,7 +39,7 @@ api:
   port: 5080
   healthPath: /api/health
   # Configuration non sensible (ConfigMap). Les secrets (DATABASE_URL, DB_PASSWORD,
-  # PHOTO_S3_*, ANTHROPIC_*, STRIPE_*, SLACK_ALERT_WEBHOOK_URL) sont dans `treasurehunters-api-secrets`
+  # PHOTO_S3_*, ANTHROPIC_*, STRIPE_*, SLACK_ALERT_WEBHOOK_URL, FF_PILOTE_INTAKE_TOKEN) sont dans `treasurehunters-api-secrets`
   # (ns api-treasurehunters), créé par create-secrets.sh.
   env:
     NODE_ENV: production
@@ -56,6 +56,9 @@ api:
     # STRIPE_WEBHOOK_SECRET. Retours de paiement vers le front.
     APP_URL: https://secret-tracks.crealcs.com
     STRIPE_COMMISSION_PERCENT: "20"
+    # Signalements de l'application (§54) : transmis à ff-pilote seulement si le
+    # Secret porte FF_PILOTE_INTAKE_TOKEN (jeton d'application, portée intake:write).
+    FF_PILOTE_URL: https://ff-pilote.crealcs.com/api/v1
   envFrom:
     - treasurehunters-api-secrets
   pdb:
